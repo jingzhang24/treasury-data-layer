@@ -63,7 +63,7 @@ The hypotheses and pass rules were fixed on December 25, 2026 at 21:29 New York 
 before anyone ran these tests on the older data. The ideas came from the 2026
 statement. The tests used 514 older lines that are not in it.
 
-| | Hypothesis | Rule | Result | Jing expected |
+| | Hypothesis | Rule | Result | Expectation |
 |---|---|---|---|---|
 | H1 | The gap follows the small-investor part most closely | Highest score, by 0.10 | **Pass:** 0.52, next 0.21 | Pass |
 | H2 | 2-year notes break more than other notes of the same period | At least 1.5 times | **Pass:** 42.3% against 6.4%, 6.6 times | Fail |
