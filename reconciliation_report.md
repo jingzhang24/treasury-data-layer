@@ -1,6 +1,6 @@
 # Reconciliation: Treasury auctions against the debt statement
 
-**Draft by Claude, 2026-12-25. Jing has not reviewed it yet.**
+December 2026
 
 ## In short
 I reconciled 837 Treasury note auctions to the debt statement, and 686 agreed within
@@ -75,11 +75,11 @@ buyer for them.
 
 ## Status of the breaks
 All 151 auctions are in the exceptions log as 152 entries, because one amount changed
-between statements. Jing's decision: they stay **under investigation**, with
+between statements. My decision: they stay **under investigation**, with
 small-investor awards as a likely lead and not a confirmed cause.
 
 ## A precedent for unpaid awards
-Found by Jing after the tests. In February 2002, Treasury said that one bidder had won
+I found this after the tests. In February 2002, Treasury said that one bidder had won
 $905 million in four auctions through noncompetitive TreasuryDirect bids and never
 paid. Treasury estimated how the results would have changed without those bids, and
 closed the gap in its controls that had allowed them.
@@ -97,8 +97,8 @@ so it does not show that ordinary small gaps have the same cause.
   test. For notes issued through 2014, 2-year notes broke on 7 of 24 lines and other
   notes on 12 of 33. For 2015 to 2018, it was 23 of 47 against 1 of 18. The verdict was
   not changed.
-- An earlier version of the hypotheses was replaced before Jing saw any result. Claude
-  had seen the results of that version's tests for November 2016. The history is in
+- An earlier version of the hypotheses was replaced before I saw any result. Claude,
+  the AI assistant I used, had seen the results of that version's tests for November 2016. The history is in
   `hypotheses.md`.
 
 ## Open questions
