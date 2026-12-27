@@ -75,4 +75,4 @@ plus two newer trading days. Running a load again adds nothing unless Treasury c
 - The market calendar ends in 2026 and must be extended before 2027 data is loaded.
 
 ## How I worked
-I designed the project and made the analytical decisions, from the data checks to the hypotheses and the classification of each break. I used Claude, an AI assistant, for parts of the code, and reviewed and tested it against Treasury's source totals.
+I designed the project and made the analytical decisions, from the data checks to the hypotheses and the classification of each break. I used Claude, an AI assistant, for most of the code, and reviewed and tested it against Treasury's source totals.
