@@ -75,6 +75,4 @@ plus two newer trading days. Running a load again adds nothing unless Treasury c
 - The market calendar ends in 2026 and must be extended before 2027 data is loaded.
 
 ## How I worked
-I built this with Claude, an AI assistant. Claude wrote the Python and most of the table
-code. I wrote the unit check, the main reconciliation join and the slope query, proposed
-and approved the hypotheses, and made the decisions on the breaks.
+I designed the project and made the analytical decisions, from the data checks to the hypotheses and the classification of each break. I used Claude, an AI assistant, for parts of the code, and reviewed and tested it against Treasury's source totals.
