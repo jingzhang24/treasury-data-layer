@@ -19,6 +19,13 @@ including every trading day of 2023. The lowest slope was -108 basis points, on 
 on average in the 5 trading days before an auction, against a usual 5-day change of 0.1.
 No maturity clearly shows the full pattern of rising before and falling after.
 
+**Excel workbook.** [treasury_workbook.xlsx](treasury_workbook.xlsx) holds a reconciliation
+PivotTable, a carry and DV01 calculator, and a sheet of controls that compares the workbook
+with the database. Its price formula reproduces Treasury's published price for all 1,227
+auctions to six decimals, once Excel's interest method is replaced with Treasury's. The
+copy here was built on December 29, 2026, so it has a few more days of data than the
+figures above.
+
 ## What is in it
 | Data | Source | Coverage |
 |---|---|---|
@@ -52,7 +59,7 @@ Tables and columns: [data_dictionary.md](data_dictionary.md).
 You need PostgreSQL and Python 3.
 
 1. Create a database named `treasury`.
-2. Run the SQL files in number order, from `01` to `18`, but skip `16` for now.
+2. Run the SQL files in number order, from `01` to `19`, but skip `16` for now.
 3. Install the packages: `pip install -r requirements.txt`
 4. Load and check:
 
@@ -67,10 +74,17 @@ Built from an empty database on December 26, 2026, these steps gave the results 
 plus two newer trading days. Running a load again adds nothing unless Treasury changed a value.
 `16_investigate_breaks.sql` records a decision about the logged breaks, so it runs last.
 
+5. Build the workbook: `python build_workbook.py`. Excel for Mac has no PostgreSQL
+   connection, so the script copies the data in through the read-only role. The results
+   are Excel formulas.
+
 ## Limits
 - "Small investors" is an estimate: noncompetitive awards other than those to foreign
   central banks.
-- Par yields are fitted by Treasury, not traded prices.
+- Par yields are fitted by Treasury, not traded prices. The calculator therefore gives
+  model prices unless you type in a market yield.
+- The calculator's funding rate is typed in (SOFR, from the New York Fed), and one rate
+  covers the whole holding period.
 - The averages around auctions are small next to the move around any single auction.
 - The market calendar ends in 2026 and must be extended before 2027 data is loaded.
 
