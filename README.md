@@ -22,9 +22,9 @@ No maturity clearly shows the full pattern of rising before and falling after.
 **Excel workbook.** [treasury_workbook.xlsx](treasury_workbook.xlsx) holds a reconciliation
 PivotTable, a carry and DV01 calculator, and a sheet of controls that compares the workbook
 with the database. Its price formula reproduces Treasury's published price for all 1,227
-auctions to six decimals, once Excel's interest method is replaced with Treasury's. The
-copy here was built on December 29, 2026, so it has a few more days of data than the
-figures above.
+auctions to six decimals, once the market's interest method is replaced with Treasury's. It also
+works in Google Sheets. The copy here was built on December 29, 2026, so it has a few more
+days of data than the figures above.
 
 ## What is in it
 | Data | Source | Coverage |

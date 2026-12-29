@@ -173,6 +173,39 @@ def header(ws, row, names, first_col=1):
                                    horizontal="left" if i == 0 else "center")
 
 
+def coupon_dates(day, maturity):
+    """Excel formulas (no equals sign): last coupon date on or before day, and the next.
+
+    COUPPCD and COUPNCD do this in Excel, but Google Sheets gets them wrong for notes
+    that mature at a month-end: it pays on March 30, not March 31. So count back
+    from maturity in steps of 6 months, and stay on month-ends if maturity is one.
+    """
+    def back(steps):
+        return (f"IF(DAY({maturity}+1)=1,EOMONTH({maturity},-6*({steps})),"
+                f"EDATE({maturity},-6*({steps})))")
+    k = (f"INT(((YEAR({maturity})-YEAR({day}))*12+MONTH({maturity})-MONTH({day}))/6)")
+    return (f"IF({back(k)}>{day},{back(k + '+1')},{back(k)})",
+            f"IF({back(k)}>{day},{back(k)},{back(k + '-1')})")
+
+
+def coupons_left(following, maturity):
+    return (f"((YEAR({maturity})-YEAR({following}))*12"
+            f"+MONTH({maturity})-MONTH({following}))/6+1")
+
+
+def clean_price(coupon, rate, left, passed):
+    """Excel formula (no equals sign): price per $100, without accrued interest.
+
+    PV values the coupons and the final $100 on the last coupon date. That value then
+    grows at the yield for the part of the period that has passed. In a note's last
+    period the market uses simple interest. This equals Excel's PRICE function, which
+    is not used because Google Sheets gets it slightly wrong for month-end notes.
+    """
+    pay = f"100*{coupon}/2"
+    return (f"(IF({left}=1,(100+{pay})/(1+(1-{passed})*({rate})/2),"
+            f"PV(({rate})/2,{left},-{pay},-100)*(1+({rate})/2)^({passed}))-{pay}*({passed}))")
+
+
 def section(ws, row, text, last_col):
     for col in range(1, last_col + 1):
         ws.cell(row, col).fill = BAND_FILL
@@ -256,18 +289,23 @@ def write_data(wb, data):
          ("Matures", DATE, 12), ("Term (years)", "0", 8), ("Coupon (%)", "0.000", 10),
          ("Auction yield (%)", "0.000", 10), ("Awarded ($)", USD, 18),
          ("Treasury price", "0.000000", 13)], data["auctions"])
-    # Excel compounds interest over the part of a coupon period before the next
+    # The market compounds interest over the part of a coupon period before the next
     # coupon. Treasury uses simple interest for that part (31 CFR 356, Appendix B).
-    # Column L swaps one for the other, so the prices can be compared exactly.
-    header(auc, FIRST - 1, ["Excel PRICE", "Part of coupon period passed",
-                            "Price, Treasury's method", "Gap to Treasury"], 10)
+    # Column O swaps one for the other, so the prices can be compared exactly.
+    header(auc, FIRST - 1, ["PRICE function", "Last coupon date", "Next coupon date",
+                            "Coupons left", "Our price", "Price, Treasury's method", "Gap to Treasury"], 10)
     for r in range(FIRST, last["auctions"] + 1):
+        previous, following = coupon_dates(f"C{r}", f"D{r}")
+        passed = f"(C{r}-K{r})/(L{r}-K{r})"             # part of the coupon period gone
         put(auc, f"J{r}", f"=PRICE(C{r},D{r},F{r}/100,G{r}/100,100,2,1)", "0.000000")
-        put(auc, f"K{r}", f"=COUPDAYBS(C{r},D{r},2,1)/COUPDAYS(C{r},D{r},2,1)", "0.0000")
-        put(auc, f"L{r}", f"=(J{r}+F{r}/2*K{r})*(1+G{r}/200)^(1-K{r})/(1+(1-K{r})*G{r}/200)"
-                          f"-F{r}/2*K{r}", "0.000000")
-        put(auc, f"M{r}", f'=IF(I{r}="","",ABS(L{r}-I{r}))', "0.0000000")
-    for letter in "JKLM":
+        put(auc, f"K{r}", f"={previous}", DATE)
+        put(auc, f"L{r}", f"={following}", DATE)
+        put(auc, f"M{r}", f"={coupons_left(f'L{r}', f'D{r}')}", "0")
+        put(auc, f"N{r}", "=" + clean_price(f"F{r}/100", f"G{r}/100", f"M{r}", passed), "0.000000")
+        put(auc, f"O{r}", f"=(N{r}+F{r}/2*{passed})*(1+G{r}/200)^(1-{passed})"
+                          f"/(1+(1-{passed})*G{r}/200)-F{r}/2*{passed}", "0.000000")
+        put(auc, f"P{r}", f'=IF(I{r}="","",ABS(O{r}-I{r}))', "0.0000000")
+    for letter in "JKLMNOP":
         auc.column_dimensions[letter].width = 14
     return last
 
@@ -401,10 +439,17 @@ def write_calculator(wb, ws, data, totals, last):
     line(20, "Yield used", "=IF(ISNUMBER(OwnYield),OwnYield,CurveYield)", PCT3,
          "Your own yield if you typed one.", "NoteYield")
 
+    def now(rate):
+        return clean_price("Coupon", rate, "CouponsLeft", "(Accrued/(100*Coupon/2))")
+
+    def at_end(rate):
+        return clean_price("Coupon", rate, "EndLeft", "(EndAccrued/(100*Coupon/2))")
+
+    last_coupon, next_coupon = coupon_dates("Settle", "Maturity")
     section(ws, 22, "3. Price today", 4)
-    line(23, "Last coupon date", "=COUPPCD(Settle,Maturity,2,1)", DATE, "", "LastCoupon")
-    line(24, "Next coupon date", "=COUPNCD(Settle,Maturity,2,1)", DATE, "", "NextCoupon")
-    line(25, "Clean price (per $100)", "=PRICE(Settle,Maturity,Coupon,NoteYield,100,2,1)", "0.0000",
+    line(23, "Last coupon date", "=" + last_coupon, DATE, "", "LastCoupon")
+    line(24, "Next coupon date", "=" + next_coupon, DATE, "", "NextCoupon")
+    line(25, "Clean price (per $100)", "=" + now("NoteYield"), "0.0000",
          "The quoted price, without interest built up since the last coupon.", "CleanPrice")
     line(26, "Accrued interest (per $100)",
          "=100*Coupon/2*(Settle-LastCoupon)/(NextCoupon-LastCoupon)", "0.0000",
@@ -413,10 +458,11 @@ def write_calculator(wb, ws, data, totals, last):
          "What you actually pay, also called the dirty price.", "FullPrice")
     line(28, "Cost of the position ($)", "=Face*FullPrice/100", USD, "", "Cost")
 
+    line(29, "Coupons left", "=" + coupons_left("NextCoupon", "Maturity"), "0", "", "CouponsLeft")
     section(ws, 30, "4. Risk", 4)
     line(31, "DV01 ($)",
-         "=Face/100*(PRICE(Settle,Maturity,Coupon,NoteYield-0.0001,100,2,1)"
-         "-PRICE(Settle,Maturity,Coupon,NoteYield+0.0001,100,2,1))/2", USD2,
+         "=Face/100*(" + now("NoteYield-0.0001") + "-"
+         + now("NoteYield+0.0001") + ")/2", USD2,
          "Dollars gained or lost when the yield moves 1 basis point (0.01%). Found by "
          "repricing 1 basis point lower and higher, and halving the gap.", "NoteDV01")
     line(32, "Modified duration (years)", "=NoteDV01/(Cost*0.0001)", "0.00",
@@ -444,11 +490,10 @@ def write_calculator(wb, ws, data, totals, last):
           "Interest on the money borrowed, on a 360-day year as repo is quoted. A coupon "
           "paid on the way reduces the loan.", "FundingCost")
     piece(38, "Carry", "=Income+FundingCost", "Income minus funding cost.", "Carry", True)
-    piece(39, "Pull to par", "=PRICE(EndDate,Maturity,Coupon,NoteYield,100,2,1)-CleanPrice",
+    piece(39, "Pull to par", "=" + at_end("NoteYield") + "-CleanPrice",
           "The price drifts toward 100 as maturity gets closer, even at the same yield.", "PullToPar")
     piece(40, "Roll-down",
-          '=IF(ISNUMBER(EndYield),PRICE(EndDate,Maturity,Coupon,EndYield,100,2,1)'
-          '-PRICE(EndDate,Maturity,Coupon,NoteYield,100,2,1),"n/a")',
+          '=IF(ISNUMBER(EndYield),' + at_end("EndYield") + "-" + at_end("NoteYield") + ',"n/a")',
           "The note gets shorter and takes the yield of a shorter maturity. n/a if it "
           "falls below 2 years, where the database has no yields.", "RollDown")
     piece(41, "Total", "=Carry+PullToPar+N(RollDown)", "Leaves out roll-down when it is n/a.",
@@ -457,25 +502,29 @@ def write_calculator(wb, ws, data, totals, last):
          "How far yields could rise by the end date before the total gain is gone. "
          "An estimate, using the DV01 on the end date.")
 
+    end_last, end_next = coupon_dates("EndDate", "Maturity")
     section(ws, 44, "Working cells for section 5", 4)
     line(45, "End date", "=Settle+HoldDays", DATE, "", "EndDate")
     line(46, "Coupon paid on the way (per $100)", "=IF(NextCoupon<=EndDate,100*Coupon/2,0)",
          PER100, "", "CouponPaid")
     line(47, "Accrued interest on end date",
-         "=100*Coupon/2*(EndDate-COUPPCD(EndDate,Maturity,2,1))"
-         "/(COUPNCD(EndDate,Maturity,2,1)-COUPPCD(EndDate,Maturity,2,1))", PER100, "", "EndAccrued")
+         "=100*Coupon/2*(EndDate-EndLast)/(EndNext-EndLast)", PER100, "", "EndAccrued")
     line(48, "Yield after rolling down",
          '=IF(AND(ISNUMBER(CurveYield),(Maturity-EndDate)/365.25>=2),'
          'NoteYield+' + curve_yield("((Maturity-EndDate)/365.25)") + '-CurveYield,"n/a")', PCT3,
          "The yield used, plus the change along the curve.", "EndYield")
     line(49, "DV01 on end date ($)",
-         "=Face/100*(PRICE(EndDate,Maturity,Coupon,NoteYield-0.0001,100,2,1)"
-         "-PRICE(EndDate,Maturity,Coupon,NoteYield+0.0001,100,2,1))/2", USD2, "", "EndDV01")
+         "=Face/100*(" + at_end("NoteYield-0.0001") + "-"
+         + at_end("NoteYield+0.0001") + ")/2", USD2, "", "EndDV01")
     line(50, "Total, worked out a second way",
-         "=PRICE(EndDate,Maturity,Coupon,IF(ISNUMBER(EndYield),EndYield,NoteYield),100,2,1)"
-         "+EndAccrued+CouponPaid-FullPrice+FundingCost", PER100,
+         "=" + at_end("IF(ISNUMBER(EndYield),EndYield,NoteYield)")
+         + "+EndAccrued+CouponPaid-FullPrice+FundingCost", PER100,
          "Value at the end, minus cost, minus funding. Controls checks it equals the total above.",
          "TotalAgain")
+
+    line(51, "Last coupon date before end date", "=" + end_last, DATE, "", "EndLast")
+    line(52, "Next coupon date after end date", "=" + end_next, DATE, "", "EndNext")
+    line(53, "Coupons left on end date", "=" + coupons_left("EndNext", "Maturity"), "0", "", "EndLeft")
 
     # Curve and comparison table, on the right.
     put(ws, "F4", "Yield curve on the chosen date", bold=True)
@@ -492,16 +541,20 @@ def write_calculator(wb, ws, data, totals, last):
                     "Break-even (bp)"], 6)
     for i, y in enumerate(years):
         r = 17 + i
-        due = f"EDATE(Settle,{12 * y})"
+        held = "(HoldDays/(EDATE(Settle,6)-Settle))"     # part of the first coupon period
+
+        def par_note(rate, passed):
+            return clean_price(f"G{r}", rate, 2 * y, passed)
+
         put(ws, f"F{r}", y, "0")
         put(ws, f"G{r}", f"=G{6 + i}", PCT3)
-        put(ws, f"H{r}", f"=10000*(PRICE(Settle,{due},G{r},G{r}-0.0001,100,2,1)"
-                         f"-PRICE(Settle,{due},G{r},G{r}+0.0001,100,2,1))/2", USD2)
+        put(ws, f"H{r}", f"=10000*({par_note(f'G{r}-0.0001', 0)}"
+                         f"-{par_note(f'G{r}+0.0001', 0)})/2", USD2)
         put(ws, f"I{r}", f"=1000000*(G{r}/2*HoldDays/(EDATE(Settle,6)-Settle)"
                          "-Funding*HoldDays/360)", USD)
         put(ws, f"J{r}", '="n/a"' if y == 2 else
-            f"=10000*(PRICE(EndDate,{due},G{r},{curve_yield(f'({y}-HoldDays/365.25)')},100,2,1)"
-            f"-PRICE(EndDate,{due},G{r},G{r},100,2,1))", USD)
+            "=10000*(" + par_note(curve_yield(f"({y}-HoldDays/365.25)"), held)
+            + f"-{par_note(f'G{r}', held)})", USD)
         ws[f"J{r}"].alignment = Alignment(horizontal="right", vertical="center")
         put(ws, f"K{r}", f"=I{r}+N(J{r})", USD)
         put(ws, f"L{r}", f"=K{r}/H{r}", "0.0")
@@ -513,13 +566,13 @@ def write_calculator(wb, ws, data, totals, last):
         r = 32 + i
         put(ws, f"F{r}", move, "+0;-0", color=BLUE)
         put(ws, f"G{r}", f"=-NoteDV01*F{r}", USD)
-        put(ws, f"H{r}", f"=Face/100*(PRICE(Settle,Maturity,Coupon,NoteYield+F{r}/10000,100,2,1)"
+        put(ws, f"H{r}", f"=Face/100*({now(f'NoteYield+F{r}/10000')}"
                          "-CleanPrice)", USD)
         put(ws, f"I{r}", f"=H{r}-G{r}", USD)
     put(ws, "F38", "The gap is convexity: DV01 itself changes as yields move.", color=GREY)
 
     for ref, rule in {
-        "B5": DataValidation(type="list", formula1=f"={note_cells}"),
+        "B5": DataValidation(type="list", formula1=note_cells),
         "B6": DataValidation(type="decimal", operator="greaterThan", formula1="0"),
         "B9": DataValidation(type="decimal", operator="between", formula1="-0.02",
                              formula2="0.25", allow_blank=True),
@@ -625,20 +678,26 @@ def write_controls(wb, ws, data, totals, breaks, last):
 
     block("3. Is the calculator right?", ["Control", "Expected", "Workbook", "Difference", "Status",
                                           "Why it matters"])
-    prices = rng("Auction Data", "M", "auctions")
+    prices = rng("Auction Data", "P", "auctions")
     compare("Auctions with a Treasury price to test", totals["auction_count"], f"=COUNT({prices})", NUM)
     compare("Prices that do not match Treasury's to 6 decimals", 0,
             f'=COUNTIF({prices},">{PRICE_TOLERANCE:f}")', NUM,
-            "Excel's PRICE, fed the auction yield and put on Treasury's interest method, "
+            "The calculator's price formula, fed the auction yield and put on Treasury's interest method, "
             "against the price Treasury published. A gap above 0.000001 per $100 fails.")
     compare("Carry pieces against a full reprice (per $100)", 0, "=TotalAgain-Total", "0.000000",
             "The total worked out two ways must agree.", 0.000001)
-    put(ws, f"A{row}", "Largest effect of the interest method (per $100)")
-    put(ws, f"C{row}", f"=SUMPRODUCT(MAX(ABS({rng('Auction Data', 'J', 'auctions')}"
-                       f"-{rng('Auction Data', 'L', 'auctions')})))", "0.000000", color=GREEN)
-    put(ws, f"F{row}", "For information. The calculator uses the market's method (Excel's PRICE), "
-                       "which can differ from Treasury's by this much.", color=GREY, wrap=True)
-    row += 1
+    for label, a, b, note in (
+            ("Largest effect of the interest method (per $100)", "N", "O",
+             "For information. The calculator uses the market's method, which can differ from "
+             "Treasury's by this much."),
+            ("Our price against the PRICE function (per $100)", "J", "N",
+             "For information. Should be zero in Excel. Google Sheets' PRICE is slightly off for notes that "
+             "mature at a month-end, so the calculator does not use it.")):
+        put(ws, f"A{row}", label)
+        put(ws, f"C{row}", f"=SUMPRODUCT(MAX(ABS({rng('Auction Data', a, 'auctions')}"
+                           f"-{rng('Auction Data', b, 'auctions')})))", "0.000000", color=GREEN)
+        put(ws, f"F{row}", note, color=GREY, wrap=True)
+        row += 1
 
     block("4. What did the database's own checks find?",
           ["Check", "Last run", "Rows checked", "Problems", "Status", "Open / under investigation"])
@@ -694,7 +753,8 @@ def write_start(ws, totals):
         ("Green text", "Taken from another sheet."),
         None,
         ("To update", "Load new data, run run_checks.py, then run build_workbook.py. It writes a new file "
-                      "and keeps the old one under a dated name. Copy over any inputs you changed."),
+                      "and keeps the old one under a dated name. Copy over any inputs you changed. "
+                      "For Google Sheets, upload the new file to Drive and open it there."),
         None,
         ("Limits", None),
         ("Prices", "Model prices from Treasury's fitted par yields, not market quotes. For a real trade, "
