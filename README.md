@@ -19,12 +19,13 @@ including every trading day of 2023. The lowest slope was -108 basis points, on 
 on average in the 5 trading days before an auction, against a usual 5-day change of 0.1.
 No maturity clearly shows the full pattern of rising before and falling after.
 
-**Excel workbook.** [treasury_workbook.xlsx](treasury_workbook.xlsx) holds a reconciliation
-PivotTable, a carry and DV01 calculator, and a sheet of controls that compares the workbook
-with the database. Its price formula reproduces Treasury's published price for all 1,227
-auctions to six decimals, once the market's interest method is replaced with Treasury's. It also
-works in Google Sheets. The copy here was built on December 29, 2026, so it has a few more
-days of data than the figures above.
+**Excel workbook.** [Treasury_Analytics_Workbook.xlsx](Treasury_Analytics_Workbook.xlsx) has
+seven tabs: the data, the reconciliation with a PivotTable, a bond calculator, rate shocks,
+returns, attribution, and checks. The notes and yields are real. The amounts held, the
+deposits and the benchmark are made up. The checks compare every tab with SQL, a second
+method, or a worked example with known answers. The 151 breaking auctions are logged as 152
+entries, because the statement amount of one (912828B66) changed by $100. The copy here was
+built on December 30, 2026, so it has a few more days of data than the figures above.
 
 ## What is in it
 | Data | Source | Coverage |
