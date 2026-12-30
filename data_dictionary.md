@@ -77,6 +77,7 @@
 |---|---|
 | clean.rate_latest | The newest version of each yield |
 | clean.auction | The newest version of each auction |
+| clean.auction_price | The price Treasury published for each auction, per $100 |
 | clean.auction_yield | Each auction since 2010 beside the par yield for the same day and term |
 | clean.slope_2s10s | 10-year minus 2-year yield, in basis points |
 | clean.auction_window | Yield change in the 5 trading days before and after each auction |
