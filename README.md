@@ -84,8 +84,7 @@ plus two newer trading days. Running a load again adds nothing unless Treasury c
   central banks.
 - Par yields are fitted by Treasury, not traded prices. The calculator therefore gives
   model prices unless you type in a market yield.
-- The calculator's funding rate is typed in (SOFR, from the New York Fed), and one rate
-  covers the whole holding period.
+- Google Sheets has no Data Tables, so one check in the workbook shows SKIPPED there.
 - The averages around auctions are small next to the move around any single auction.
 - The market calendar ends in 2026 and must be extended before 2027 data is loaded.
 
